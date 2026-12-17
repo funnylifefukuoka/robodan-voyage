@@ -323,29 +323,26 @@ const samples={
  motor_pair:'import motor_pair',move:'motor_pair.move(…)',degrees:'degrees = 360',
  port:'port.A',hub:'from hub import port',await:'await motor.run_for_degrees(…)'
 }
-function spell(){
- const i=s.spellIndex,w=W(i),example=s.robot?samples[w]:C(i)
- const mid=Math.floor(w.length/2),pos=w[mid]==='_'?mid+1:mid
- const blank=w.slice(0,pos)+'□'+w.slice(pos+1)
- const choices=mix([w[pos],...mix([...'aeiortnls'].filter(c=>c!==w[pos])).slice(0,2)])
- frame(1,`<div class="mbar"><b>つづりの練習</b><b>${i+1} / 3</b></div>
- <h1>ぬけた１文字は？</h1><div class="card center"><b>${M(i)}</b>
- <div class="word" id="blank">${blank}</div><span>${words[i][1]}</span></div>
- <form id="letter"><label>１文字を入力 <input maxlength="1" autocomplete="off" autocapitalize="off" aria-label="ぬけた１文字"></label><button>決定</button></form>
- <div class="row" id="letters">${choices.map(c=>'<button>'+c+'</button>').join('')}</div>
- <div role="status" id="clue">下の文字を押してもいいよ。点数には入らないよ。</div>`)
- const check=c=>{
-  if(c.normalize('NFKC').toLowerCase()!==w[pos]){
-   $('#clue').textContent='もう一度！ お手本は '+w+' だよ。'
-   $('#letter input').value=''
+// Keep the saved page and index so older sessions resume on the same word.
+function reading(){
+ const i=s.spellIndex
+ frame(1,`<div class="mbar"><b>読み方の練習</b><b>${i+1} / 3</b></div>
+ <h1>この英語の読み方は？</h1><div class="card center"><div class="word">${W(i)}</div>${M(i)}</div>
+ <div class="options" id="readings">${mix([0,1,2]).map(k=>'<button value="'+k+'">'+words[k][1]+'</button>').join('')}</div>
+ <div role="status" id="clue">点数には入らないよ。</div>`)
+ $('#readings').onclick=e=>{
+  const button=e.target.closest('button')
+  if(!button||button.disabled)return
+  if(Number(button.value)!==i){
+   button.disabled=true
+   $('#clue').textContent='もう一度！ '+W(i)+' は「'+words[i][1]+'」だよ。'
    return
   }
-  $('#blank').textContent=w
-  $('#letters').remove();$('#letter').remove()
-  $('#clue').innerHTML='<div class="verdict yes">正解！</div><code>'+example+'</code>'+nav(i===2?'６問クイズへ':'次の言葉','spellNext')
+  $('#readings').remove()
+  $('#clue').innerHTML='<div class="verdict yes">正解！ '+W(i)+'（'+words[i][1]+'）</div><code>'+C(i)+'</code>'+nav(i===2?'６問クイズへ':'次の言葉','spellNext')
+  celebrate()
+  $('#clue').scrollIntoView({block:'nearest'})
  }
- $('#letter').onsubmit=e=>{e.preventDefault();check($('#letter input').value)}
- $('#letters').onclick=e=>{if(e.target.tagName==='BUTTON')check(e.target.textContent)}
 }
 function newQuiz(){
  const order=mix([0,1,2]),types=mix([1,2,3])
@@ -417,8 +414,7 @@ function ending(){
  return
  }
  if(s.ch>1)return finishChapter();
- frame(4,sea(true)+'<div class="card"><span class="tag">🚩 第１章'+(s.direct?'　実践クリア':'クリア')+'</span><h1>船が帰ってきた！</h1><p>カメがスイッチを押して、灯台のあかりが戻ったよ。</p>'+words.map((w,i)=>'<div class="stack"><div>'+word(i)+'</div>'+M(i)+'</div>').join('')+'</div>'+speakLine('クイズの最高記録は '+s.best+' / 6。次の冒険では左にも曲がってみよう！',true,'joy')+nav('第２章へ','open2')+'<div class="row">'+B('６問に再挑戦','quiz')+B('もう一度読む','learn')+'</div><details><summary>おまけ　スペルに挑戦</summary><p>意味を見て英語を打ってみよう。クリアの点数には関係ないよ。</p><form><label>前へ進む<input autocapitalize="off" autocomplete="off" spellcheck="false"></label><button>答え合わせ</button><p role="status"></p></form></details>')
- let n=0; $('form').onsubmit=e=>{e.preventDefault();let field=$('input'),ok=field.value.trim()===W(n);$('form p').textContent=ok?'正解！ '+W(n):'見本は '+W(n)+'。もう一度！';field.value='';if(ok&&++n===3){$('form p').textContent='３語ともできたね！';$('label').hidden=true;$('form button').hidden=true}else $('label').firstChild.nodeValue=M(n)}
+ frame(4,sea(true)+'<div class="card"><span class="tag">🚩 第１章'+(s.direct?'　実践クリア':'クリア')+'</span><h1>船が帰ってきた！</h1><p>カメがスイッチを押して、灯台のあかりが戻ったよ。</p>'+words.map((w,i)=>'<div class="stack"><div>'+word(i)+'</div>'+M(i)+'</div>').join('')+'</div>'+speakLine('クイズの最高記録は '+s.best+' / 6。次の冒険では左にも曲がってみよう！',true,'joy')+nav('第２章へ','open2')+'<div class="row">'+B('６問に再挑戦','quiz')+B('もう一度読む','learn')+'</div>')
 }
 function go(page){s.page=page;render()}
 function trackMock(){
@@ -441,7 +437,6 @@ function mockProgress(kind){
  (m.pending?B('第'+(m.pending.round+1)+'問のつづき','resume'+kind,'primary'):'')+'</div>'
 }
 function render(scroll=true){
- document.querySelectorAll('.burst').forEach(e=>e.remove())
  session++;loops=[];films=[];syncUnit()
  if(s.page==='mock'&&s.mockKind==='mockCode')return buildQuiz()
  if(s.page==='predict'||s.page==='forecast'){resetTask();s.page=s.ch===1?'bug':'fixit'}
@@ -455,7 +450,7 @@ function render(scroll=true){
  if(s.page==='atlas'&&(!s.records[s.ch]||s.records[s.ch].page==='ending'))s.resume=null
  trackMock()
  if(!initial||s.page==='atlas')save()
- ;({spell,make:makeRound,singleEnd,mock,atlas,fixit,tryout:workshop,mission:workshop,exam,art:workshop,start:depart,learn:lesson,summary,question,result,bug:repair,board,plan:board,ending})[s.page]()
+ ;({spell:reading,make:makeRound,singleEnd,mock,atlas,fixit,tryout:workshop,mission:workshop,exam,art:workshop,start:depart,learn:lesson,summary,question,result,bug:repair,board,plan:board,ending})[s.page]()
  if(['mission','make','plan'].includes(s.page)&&$('.compare')){
   $('.wrap').classList.add('compact')
   const listing=$('.listing')
@@ -862,25 +857,11 @@ function finishChapter(){
  const last=s.ch===7,all=s.done.length===7
  const partial=s.robotScore==null||s.turtleScore==null
  const score=n=>n==null?'未挑戦':n+' / 6'
- frame(4,'<div class="card"><span class="tag">🚩 第'+s.ch+(partial?'章　実践クリア':'章クリア')+'</span><h1>'+unit.reward+'</h1>'+film(s.solution||unit.mission,'still')+'<div class="mbar"><b>ロボット英語　'+score(s.robotScore)+'</b><b>カメ　'+score(s.turtleScore)+'</b></div></div>'+speakLine(partial?'実践は成功！ 残りのクイズは章の入口から選べるよ。':all?'７つの章を全部クリア！ 自由に絵をかいてみよう。':'クリアした章は '+s.done.length+' / 7。地図にしるしがついたよ！',true,'joy')+nav(last?'自由にかこう':'第'+(s.ch+1)+'章へ',last?'studio':'open'+(s.ch+1),B('もう一度挑戦','restart'))+(last?mockMenu():'')+
- '<details><summary>おまけ　スペルに挑戦</summary><form><label></label><input style="max-width:100%" aria-label="英語" autocapitalize="off" autocomplete="off" spellcheck="false"><button>答え合わせ</button><p role="status"></p></form></details>')
+ frame(4,'<div class="card"><span class="tag">🚩 第'+s.ch+(partial?'章　実践クリア':'章クリア')+'</span><h1>'+unit.reward+'</h1>'+film(s.solution||unit.mission,'still')+'<div class="mbar"><b>ロボット英語　'+score(s.robotScore)+'</b><b>カメ　'+score(s.turtleScore)+'</b></div></div>'+speakLine(partial?'実践は成功！ 残りのクイズは章の入口から選べるよ。':all?'７つの章を全部クリア！ 自由に絵をかいてみよう。':'クリアした章は '+s.done.length+' / 7。地図にしるしがついたよ！',true,'joy')+nav(last?'自由にかこう':'第'+(s.ch+1)+'章へ',last?'studio':'open'+(s.ch+1),B('もう一度挑戦','restart'))+(last?mockMenu():''))
  if(s.ch>=2){
   const seq=s.solution||unit.mission
   const sample=s.ch===2&&seq===unit.mission?'for i in range(4):\n    forward(100)\n    left(90)':[...seq].map(code).join('\n')
-  $('details').insertAdjacentHTML('beforebegin','<details class="card python"><summary>Pythonで書くとどうなる？</summary><p>カメの命令を読みこんで、上から順に動かすよ。'+(s.ch===2&&seq===unit.mission?'for はくり返し。字下げした２行を４回使うと正方形になるよ。':'')+'</p><pre>from turtle import *\npencolor("#097b80")\n'+sample+'\ndone()</pre></details>')
- }
- const deck=mix([...unit.robots.split(' ').map(w=>[w,vocab[w][1]]),...words.map(w=>[w[0],w[2]])])
- let i=0
- const prompt=()=>{$('form label').textContent=(i+1)+' / 6　'+deck[i][1]}
- prompt()
- $('form').onsubmit=e=>{
- e.preventDefault()
- if(i>=deck.length)return
- const field=$('input'),answer=deck[i][0],ok=field.value.trim()===answer
- $('form p').textContent=ok?'正解！ '+answer:'見本は '+answer+'。もう一度！'
- field.value=''
- if(ok&&++i===deck.length){$('form p').textContent='６語ともできたね！';field.hidden=$('form button').hidden=$('form label').hidden=true}
- else prompt()
+  $('.wrap').lastElementChild.insertAdjacentHTML('beforebegin','<details class="card python"><summary>Pythonで書くとどうなる？</summary><p>カメの命令を読みこんで、上から順に動かすよ。'+(s.ch===2&&seq===unit.mission?'for はくり返し。字下げした２行を４回使うと正方形になるよ。':'')+'</p><pre>from turtle import *\npencolor("#097b80")\n'+sample+'\ndone()</pre></details>')
  }
 }
 function resetTask(){
@@ -986,7 +967,9 @@ function paintCue(seq){
  const [name,color]=colors[seq]
  return '<span class="sampleLine" style="color:'+color+'"><i></i>'+name+'の線</span>'
 }
+function clearBurst(){document.querySelectorAll('.burst').forEach(e=>e.remove())}
 function celebrate(){
+ clearBurst()
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const box=document.createElement('div')
  box.className='burst';box.ariaHidden='true';document.body.append(box)
@@ -1005,9 +988,9 @@ function celebrate(){
 let lastCheer=''
 function feedback(){
  const page=s.page
- if(running){lastCheer='';return}
+ if(running){clearBurst();lastCheer='';return}
  let state=null,skip='',msg='正解！'
- if(page==='make'&&s.ran){state=s.win;msg='大成功！'}
+ if(page==='make'&&s.exam[s.round]&&s.ran){state=s.win;msg='大成功！'}
  if(page==='question'&&s.chosen!=null)state=s.chosen===(s.practice?s.review:s.quiz)[s.index].k
 
  if(['fixit','bug'].includes(page)&&s.tried){state=s.solved;skip='practiceSkip';msg='正解！ 直せたね！'}
@@ -1024,7 +1007,7 @@ function feedback(){
  if(!q&&page==='exam'){state=s.exam.filter(x=>x.pick===x.m).length>=4;msg='合格！';if(!state)skip='examSkip'}
  }
  if(page==='make'&&state===false){state=null;$('.row').insertAdjacentHTML('afterend','<div class="verdict no">見本とくらべて直すか、次へ進もう。</div>')}
- if(state==null){lastCheer='';return}
+ if(state==null){clearBurst();lastCheer='';return}
  const banner=document.createElement('div')
  banner.className='verdict '+(state?'yes':'no')
  banner.setAttribute('role','status')
@@ -1033,7 +1016,8 @@ function feedback(){
  const anchor=page==='mock'&&wrap.querySelector('.options')?wrap.querySelector('.options').nextElementSibling:wrap.querySelector('.talk,.nav')||bottom
  anchor.before(banner)
  if(skip&&!state)bottom.insertAdjacentHTML('beforebegin',nav('次へ',skip))
- const token=page+'-'+s.index+'-'+s.round
+ const token=[s.ch,page,s.index,s.round,s.practice].join('-')
+ if(!state)clearBurst()
  if(state&&lastCheer!==token){celebrate();banner.scrollIntoView({block:'nearest'})}
  lastCheer=state?token:''
 }
